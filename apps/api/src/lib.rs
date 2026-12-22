@@ -49,7 +49,7 @@ pub fn router(state: AppState) -> Router {
     let (router, openapi) = api().split_for_parts();
     let cors = cors(&state.web_url);
     router
-        .route("/openapi.json", get(async move || Json(openapi)))
+        .route("/v1/openapi.json", get(async move || Json(openapi)))
         .fallback(async || ApiError::NotFound)
         .method_not_allowed_fallback(async || ApiError::MethodNotAllowed)
         .with_state(state)
@@ -211,6 +211,20 @@ mod tests {
                 "/v1/orgs/{organization_id}/settings",
             ]
         );
+    }
+
+    /// 00014 D1: a reverse proxy sends `/v1/*` to API, and API's health check
+    /// stays off the public proxy.
+    #[test]
+    fn every_public_path_is_under_v1() {
+        let schema = serde_json::to_value(api().into_openapi()).unwrap();
+        let outside: Vec<_> = schema["paths"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .filter(|path| *path != "/health" && !path.starts_with("/v1/"))
+            .collect();
+        assert!(outside.is_empty(), "{outside:?}");
     }
 
     #[test]
