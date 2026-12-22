@@ -18,7 +18,7 @@ async fn health_needs_no_token() {
     instance.close().await;
 }
 
-/// 00014 D1: every public API path is under `/v1`, the schema included.
+/// 00014 D2: the schema is under `/v1`, with no alias at its old address.
 #[tokio::test]
 async fn the_schema_is_served_under_v1_without_a_token() {
     let instance = Instance::start().await;
