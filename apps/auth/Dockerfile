@@ -3,7 +3,8 @@ RUN npm install --global pnpm@11.27.1
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/auth/package.json apps/auth/
-RUN pnpm install --frozen-lockfile --prod --filter @pipewhere/auth
+# Better Auth's optional peers would otherwise bring Web's Next.js into this image.
+RUN pnpm install --frozen-lockfile --prod --no-optional --filter @pipewhere/auth
 COPY apps/auth/src apps/auth/src
 WORKDIR /app/apps/auth
 ENV NODE_ENV=production
