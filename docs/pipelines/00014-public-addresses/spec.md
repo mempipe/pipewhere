@@ -4,7 +4,7 @@
 
 ### D1 — Each service owns fixed public paths, so one domain can route by path
 
-Binding: later pipelines that add a route to Web, Auth, or API.
+Binding: later provider pipelines, such as connecting X, which add a callback page to Web and routes to API.
 
 Proposed: awaiting operator approval.
 
@@ -20,29 +20,26 @@ With these paths, Pipewhere runs behind one domain with no code of its own chang
 
 - `WEB_URL`, `AUTH_URL`, and `API_URL` all name the same origin.
 - A reverse proxy sends each path to its service, passing the path through unchanged.
-- Every client joins paths onto those settings. Web and the MCP server call `${authUrl}/api/auth/token`, `${authUrl}/api-key/token`, and `${apiUrl}/v1/…`. API checks a token's issuer against `AUTH_URL`. The Mastodon and Threads callbacks join `connect/…` onto `WEB_URL`.
+- Every client builds its addresses from those settings. Web and the MCP server call `${authUrl}/api/auth/token`, `${authUrl}/api-key/token`, and `${apiUrl}/v1/…`. API checks a token's issuer against `AUTH_URL`. The Mastodon and Threads callbacks are `connect/…` on `WEB_URL`.
 
 A shared origin keeps [infrastructure D8](../00001-infrastructure/spec.md): Web and Auth are then the same site, so Auth's `SameSite=Lax` cookie travels with Web's calls. D8's subdomain layout keeps working, and stays the Compose stack's layout.
+
+On one origin, the browser also sends Auth's cookie to Web and to API. Under subdomains neither receives it. Neither reads a cookie, per [provider delivery D6](../00004-provider-delivery/spec.md). So the proxy removes the `Cookie` header from requests to them, and Auth's session token still reaches only Auth.
 
 `/api/auth` is Better Auth's default base path. Moving Auth under `/auth` would mean setting Better Auth's `basePath` and changing the paths Web and the MCP server call. Better Auth 1.7.12 uses a base URL that has a path as it is, without adding `/api/auth` (`withPath` in `better-auth/dist/utils/url.mjs`). So `AUTH_URL=https://example.com/auth` alone would send Web's sign-in to `/auth/sign-in/email`, which Auth does not serve. The existing paths already keep the three services apart, so they stay.
 
 A later pipeline is in violation if it:
 
-- serves a Web page or route under `/v1`, `/api`, or `/api-key`;
+- serves a Web page or route under `/v1`, `/api/auth`, or `/api-key`;
 - serves an Auth route outside `/api/auth` and `/api-key`, other than `/health`;
-- serves an API route outside `/v1`, other than `/health`;
-- makes a client build an address in a way that drops a path in its URL setting, such as `new URL("/v1/…", apiUrl)`.
-
-`every_public_path_is_under_v1` in `apps/api/src/lib.rs` checks API's side.
+- serves an API route outside `/v1`, other than `/health`.
 
 What would overturn this: a service that must serve a path its prefix cannot hold, such as a provider callback at a fixed address, or a deployment target that cannot route by path.
 
-### D2 — API's schema moves to `/v1/openapi.json`
+### D2 — API's schema keeps no alias at its old address
 
 Proposed: awaiting operator approval.
 
-The schema describes v1, and with it under `/v1` API owns one public prefix. A proxy then routes API with one rule, `/v1/*`.
+The intent moves the schema to `/v1/openapi.json`. `/openapi.json` now answers 404, with no redirect or alias. The README was its only published address, and no test or client requested it over HTTP.
 
-`/openapi.json` now answers 404. The README was its only published address, and no test or client requested it over HTTP.
-
-Mounting API under `/api/v1` is out of scope, as the intent says. A proxy that strips `/api` could add it without changing API, because clients join paths onto `API_URL`. The schema would then need a `servers` entry naming that address, or a client generated from it would call `/v1/…` without the prefix. That is the work to do when a deployment needs `/api/v1`.
+Mounting API under `/api/v1` stays out of scope. A proxy that strips `/api` could add it without changing API's routes. The schema would then also need a `servers` entry naming that address, or a client generated from it would call `/v1/…` without the prefix.
