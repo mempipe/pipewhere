@@ -136,7 +136,7 @@ pipewhere.example.com {
 
 - Auth's rate limits tell clients apart by the `x-forwarded-for` header the proxy sets. Behind a chain of proxies, or a proxy that passes on a client's own header, clients can share one limit or avoid it ([#67](https://github.com/mempipe/pipewhere/issues/67)).
 - An agent's MCP server takes the same addresses: `PIPEWHERE_AUTH_URL` is `AUTH_URL`, and `PIPEWHERE_API_URL` is `API_URL`.
-- Changing `WEB_URL` changes the Threads callback, so add the new one to your Meta app, as [Connect a Threads account](#connect-a-threads-account) describes. Mastodon instances register the new callback on the next connection.
+- Changing `WEB_URL` changes the Threads callback, so add the new one to your Meta app, as [Connect a Threads account](#connect-a-threads-account) describes. Pipewhere registers the new Mastodon callback by itself on the next connection.
 
 ## Connect a Threads account
 

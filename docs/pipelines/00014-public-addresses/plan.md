@@ -18,10 +18,11 @@ API's side of D1 needs no test of its own. `the_schema_lists_every_endpoint` alr
   - In Chrome, a new person signed up, created an organization, and opened its page. The page listed its channels ("No channels yet"). On a reload, every request went to `localhost:8088` and answered 200: Web's pages and chunks, `/api/auth/get-session`, `/api/auth/token`, `/api/auth/organization/get-full-organization`, `/api/auth/api-key/list`, and API's channels, publications, and scheduler.
   - The project was removed afterwards with its volumes.
 - **The README's Caddyfile as written, cookie removal included.** It ran in `caddy:2.10.2`, with its three upstreams replaced by Caddy sites that echo the `Cookie` header and the path. A request with a cookie to `/api/auth/ok` and `/api-key/token` reached Auth's port with the cookie. `/v1/orgs`, `/dashboard`, and `/health` reached API's and Web's ports without it. Every path arrived unchanged.
+- **Both layouts in a browser, at `ccfb12a`, in an independent review run.** A disposable checkout ran `docker compose build auth api web worker` and `docker compose up -d --no-build --wait`, behind `caddy:2.10.2` over HTTP with Compose service names as upstreams. In Chrome 159, a new person signed up, created an organization, and loaded its channels twice:
+  - through the README's one-domain rules, cookie removal included;
+  - through host rules for `app.pipewhere.test`, `auth.pipewhere.test`, and `api.pipewhere.test`.
 
 ## Not verified
 
-- The subdomain layout in a browser. The only runtime change is the schema's route, which neither Web nor the MCP server requests. The API suites run Auth and API on separate ports, but start no Web and no browser.
-- The browser run with cookie removal. It ran before the Caddyfile removed the `Cookie` header. Neither Web nor API reads a cookie: Web's only use of Auth's session is through credentialed requests to Auth, and API reads only the `authorization` header.
 - The one-domain layout over HTTPS, and behind Cloudflare. The checks ran over `http://localhost`.
 - MCP at one origin. It joins paths onto its settings the same way Web does, but was not run.

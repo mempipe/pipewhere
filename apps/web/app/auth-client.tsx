@@ -8,7 +8,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 function create(authUrl: string) {
   return createAuthClient({
     baseURL: authUrl,
-    // Auth is another origin. Its session cookie travels only on credentialed requests.
+    // Auth can be another origin, and its session cookie then travels only on credentialed requests.
     fetchOptions: { credentials: "include" },
     plugins: [organizationClient(), apiKeyClient()],
   });
