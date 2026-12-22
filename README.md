@@ -87,7 +87,7 @@ Stop the stack with `docker compose down`. Your data stays in Docker volumes; `d
 
 ## Choose your addresses
 
-Web, Auth, and API each need an address that a browser can reach. `WEB_URL`, `AUTH_URL`, and `API_URL` in `.env` name them. Pipewhere works with either of two layouts. Choosing one changes only those three settings and your proxy.
+Web, Auth, and API each need an address that a browser can reach. `WEB_URL`, `AUTH_URL`, and `API_URL` in `.env` name them. Pipewhere works with either of two layouts. Choosing one changes those settings and your proxy, not Pipewhere itself.
 
 ### A subdomain for each service
 
@@ -97,7 +97,7 @@ Web, Auth, and API each need an address that a browser can reach. `WEB_URL`, `AU
 | Auth    | `https://auth.example.com` | `AUTH_URL` |
 | API     | `https://api.example.com`  | `API_URL`  |
 
-Web and Auth must be subdomains of one domain. Auth's session cookie is `SameSite=Lax`, so a browser sends it from Web's pages only when the two share a site. A local stack uses this layout with a port for each service: `http://localhost:3000`, `:3001`, and `:3002`.
+Web and Auth must be subdomains of one domain. Auth's session cookie is `SameSite=Lax`, so a browser sends it from Web's pages only when the two share a site. A proxy in front sends every path on each host to that service's port: 3000 for Web, 3001 for Auth, and 3002 for API. A local stack uses this layout with no proxy: `http://localhost:3000`, `:3001`, and `:3002`.
 
 ### One domain behind a reverse proxy
 
@@ -110,30 +110,33 @@ All three settings name the same origin, such as `https://pipewhere.example.com`
 | everything else                | Web     | 3000         |
 
 - Pass each path through unchanged. Every service expects its full path, so the proxy must not strip a prefix.
-- Do not route `/health`. Auth and API each serve one for the deployment's own checks.
+- Remove the `Cookie` header from requests to Web and API. On one origin the browser sends Auth's session cookie with every request, and only Auth needs it.
+- Do not send `/health` to Auth or API. It is for the deployment's own checks, so on the public address it falls through to Web, which answers 404.
 
 For example, with [Caddy](https://caddyserver.com) on the same machine as Compose:
 
 ```caddy
 pipewhere.example.com {
-	handle /api/auth/* {
-		reverse_proxy 127.0.0.1:3001
-	}
-	handle /api-key/* {
+	@auth path /api/auth/* /api-key/*
+	handle @auth {
 		reverse_proxy 127.0.0.1:3001
 	}
 	handle /v1/* {
+		request_header -Cookie
 		reverse_proxy 127.0.0.1:3002
 	}
 	handle {
+		request_header -Cookie
 		reverse_proxy 127.0.0.1:3000
 	}
 }
 ```
 
-Auth's rate limits tell clients apart by the `x-forwarded-for` header the proxy sets. Behind a chain of proxies, or a proxy that passes on a client's own header, clients can share one limit or avoid it ([#67](https://github.com/mempipe/pipewhere/issues/67)).
+### In either layout
 
-In either layout, an agent's MCP server takes the same addresses: `PIPEWHERE_AUTH_URL` is `AUTH_URL`, and `PIPEWHERE_API_URL` is `API_URL`.
+- Auth's rate limits tell clients apart by the `x-forwarded-for` header the proxy sets. Behind a chain of proxies, or a proxy that passes on a client's own header, clients can share one limit or avoid it ([#67](https://github.com/mempipe/pipewhere/issues/67)).
+- An agent's MCP server takes the same addresses: `PIPEWHERE_AUTH_URL` is `AUTH_URL`, and `PIPEWHERE_API_URL` is `API_URL`.
+- Changing `WEB_URL` changes the Threads callback, so add the new one to your Meta app, as [Connect a Threads account](#connect-a-threads-account) describes. Mastodon instances register the new callback on the next connection.
 
 ## Connect a Threads account
 
