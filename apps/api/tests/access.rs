@@ -18,6 +18,19 @@ async fn health_needs_no_token() {
     instance.close().await;
 }
 
+/// 00014 D2: the schema is under `/v1`, with no alias at its old address.
+#[tokio::test]
+async fn the_schema_is_served_under_v1_without_a_token() {
+    let instance = Instance::start().await;
+    let schema = ok_json(instance.get("/v1/openapi.json", None).await).await;
+    assert!(schema["paths"]["/v1/orgs/{organization_id}"].is_object());
+    assert_eq!(
+        refusal(instance.get("/openapi.json", None).await).await,
+        (StatusCode::NOT_FOUND, "not_found".into())
+    );
+    instance.close().await;
+}
+
 #[tokio::test]
 async fn unknown_paths_and_methods_answer_with_a_code() {
     let instance = Instance::start().await;

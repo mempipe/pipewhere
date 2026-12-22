@@ -68,7 +68,7 @@ Worker runs each publication when its time comes:
 
 `GET /v1/orgs/{organization_id}/scheduler` shows `last_completed_at` (null until the first successful tick) and `stalled`. A tick counts only when its query and every send succeed, including when no work is due. No completion for 60 seconds means stalled. This is the installation's scheduler status, available to any member or key of the named organization. It does not prove that Restate can execute accepted work; use the overdue publication list as well. Web's publications card warns while the scheduler is stalled.
 
-API serves its OpenAPI schema at `http://localhost:3002/openapi.json`.
+API serves its OpenAPI schema at `http://localhost:3002/v1/openapi.json`.
 
 To call API, open an organization in Web and create a key. Web shows the key once. The organization's id is the last part of the page's URL. Exchange the key at Auth for an access token, then name the organization in API's path:
 
@@ -84,6 +84,59 @@ A token expires after 15 minutes. Exchange the key again for a new one.
 A publication created with a key waits as `awaiting_approval`. It goes out only after a member approves it on the organization's page in Web. Cancelling it there rejects it. A key may create and read publications, and cancel one that still awaits approval. It cannot approve, edit, retry, or resolve them, or cancel one a member scheduled or approved.
 
 Stop the stack with `docker compose down`. Your data stays in Docker volumes; `docker compose down --volumes` deletes it.
+
+## Choose your addresses
+
+Web, Auth, and API each need an address that a browser can reach. `WEB_URL`, `AUTH_URL`, and `API_URL` in `.env` name them. Pipewhere works with either of two layouts. Choosing one changes those settings and your proxy, not Pipewhere itself.
+
+### A subdomain for each service
+
+| Service | Example address            | Setting    |
+| ------- | -------------------------- | ---------- |
+| Web     | `https://app.example.com`  | `WEB_URL`  |
+| Auth    | `https://auth.example.com` | `AUTH_URL` |
+| API     | `https://api.example.com`  | `API_URL`  |
+
+Web and Auth must be subdomains of one domain. Auth's session cookie is `SameSite=Lax`, so a browser sends it from Web's pages only when the two share a site. A proxy in front sends every path on each host to that service's port: 3000 for Web, 3001 for Auth, and 3002 for API. A local stack uses this layout with no proxy: `http://localhost:3000`, `:3001`, and `:3002`.
+
+### One domain behind a reverse proxy
+
+All three settings name the same origin, such as `https://pipewhere.example.com`. A reverse proxy in front sends each path to its service:
+
+| Path                           | Service | Compose port |
+| ------------------------------ | ------- | ------------ |
+| `/api/auth/*` and `/api-key/*` | Auth    | 3001         |
+| `/v1/*`                        | API     | 3002         |
+| everything else                | Web     | 3000         |
+
+- Pass each path through unchanged. Every service expects its full path, so the proxy must not strip a prefix.
+- Remove the `Cookie` header from requests to Web and API. On one origin the browser sends Auth's session cookie with every request, and only Auth needs it.
+- Do not send `/health` to Auth or API. It is for the deployment's own checks, so on the public address it falls through to Web, which answers 404.
+
+For example, with [Caddy](https://caddyserver.com) on the same machine as Compose:
+
+```caddy
+pipewhere.example.com {
+	@auth path /api/auth/* /api-key/*
+	handle @auth {
+		reverse_proxy 127.0.0.1:3001
+	}
+	handle /v1/* {
+		request_header -Cookie
+		reverse_proxy 127.0.0.1:3002
+	}
+	handle {
+		request_header -Cookie
+		reverse_proxy 127.0.0.1:3000
+	}
+}
+```
+
+### In either layout
+
+- Auth's rate limits tell clients apart by the `x-forwarded-for` header the proxy sets. Behind a chain of proxies, or a proxy that passes on a client's own header, clients can share one limit or avoid it ([#67](https://github.com/mempipe/pipewhere/issues/67)).
+- An agent's MCP server takes the same addresses: `PIPEWHERE_AUTH_URL` is `AUTH_URL`, and `PIPEWHERE_API_URL` is `API_URL`.
+- Changing `WEB_URL` changes the Threads callback, so add the new one to your Meta app, as [Connect a Threads account](#connect-a-threads-account) describes. Pipewhere registers the new Mastodon callback by itself on the next connection.
 
 ## Connect a Threads account
 

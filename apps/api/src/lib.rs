@@ -49,7 +49,7 @@ pub fn router(state: AppState) -> Router {
     let (router, openapi) = api().split_for_parts();
     let cors = cors(&state.web_url);
     router
-        .route("/openapi.json", get(async move || Json(openapi)))
+        .route("/v1/openapi.json", get(async move || Json(openapi)))
         .fallback(async || ApiError::NotFound)
         .method_not_allowed_fallback(async || ApiError::MethodNotAllowed)
         .with_state(state)
