@@ -95,7 +95,7 @@ docker compose -f infra/standalone/compose.yaml up -d --build
 
 Then open <http://localhost:3000>. The stack above uses that port too, so stop one before starting the other.
 
-- **Its address.** Caddy, inside the container, serves Web, Auth, and API at one address, as [One domain behind a reverse proxy](#one-domain-behind-a-reverse-proxy) describes. To host it, point your HTTPS proxy or tunnel at port 3000, and set `WEB_URL` to the public address, such as `https://pipewhere.example.com`. There is no `AUTH_URL` or `API_URL` to set.
+- **Its address.** Caddy, inside the container, serves Web, Auth, and API at one address, as [One domain behind a reverse proxy](#one-domain-behind-a-reverse-proxy) describes. To host it, point your HTTPS proxy or tunnel at port 3000, and set `WEB_URL` to the public address, such as `https://pipewhere.example.com`. There is no `AUTH_URL` or `API_URL` to set. An agent's MCP server takes this one address for both `PIPEWHERE_AUTH_URL` and `PIPEWHERE_API_URL`.
 - **Settings.** Put `WEB_URL`, and `THREADS_APP_ID` and `THREADS_APP_SECRET` if you [connect Threads](#connect-a-threads-account), in `infra/standalone/.env`, then run the command above again.
 - **Secrets.** Each is generated on the first start and kept in a Docker volume. Back up the `data` volume with your database. It holds `CREDENTIALS_KEY`, without which every channel must be connected again.
 - **Managed services.** To use a PostgreSQL or Restate of your own, set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`, or `RESTATE_INGRESS_URL`, `RESTATE_ADMIN_URL`, and `WORKER_URL`, on the `app` service. `WORKER_URL` is where Restate reaches port 9080 of the container.
