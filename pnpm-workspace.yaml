@@ -1,2 +1,6 @@
 packages:
   - "apps/*"
+# typeid-js 1.2.0, its latest release, still asks for the vulnerable uuid 10.
+# Remove this once a release asks for a patched one.
+overrides:
+  "typeid-js>uuid": "11.1.1"
