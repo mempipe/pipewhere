@@ -53,11 +53,20 @@ fn role_url(database: &str, role: &str, password: &str) -> String {
     url.to_string()
 }
 
-fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
-        .and_then(|listener| listener.local_addr())
-        .expect("a free local port")
-        .port()
+// Auth's URL must be known before Auth starts, so its port is chosen first. It
+// is below the ports Linux and macOS give to a listener that asks for any, so
+// no other test's server is given it before Auth is listening.
+fn auth_port() -> u16 {
+    static TRIED: AtomicUsize = AtomicUsize::new(0);
+    // Test processes that run together start far apart.
+    let first = std::process::id() as usize * 100;
+    loop {
+        let offset = (first + TRIED.fetch_add(1, Ordering::Relaxed)) % 12_000;
+        let port = 20_000 + offset as u16;
+        if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return port;
+        }
+    }
 }
 
 pub struct Instance {
@@ -115,7 +124,7 @@ impl Instance {
         server.close().await;
         assert!(setup.success(), "setup.sql failed");
 
-        let auth_port = free_port();
+        let auth_port = auth_port();
         let auth_url = format!("http://127.0.0.1:{auth_port}");
         let auth_env = vec![
             (
