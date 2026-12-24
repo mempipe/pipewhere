@@ -1,0 +1,22 @@
+# The app's one address. The paths are 00014 D1's, and the README's "One domain
+# behind a reverse proxy" explains them. TLS belongs to whatever sits in front.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	@auth path /api/auth/* /api-key/*
+	handle @auth {
+		reverse_proxy 127.0.0.1:3001
+	}
+	handle /v1/* {
+		request_header -Cookie
+		reverse_proxy 127.0.0.1:3002
+	}
+	handle {
+		request_header -Cookie
+		reverse_proxy 127.0.0.1:3000
+	}
+}

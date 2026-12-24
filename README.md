@@ -85,6 +85,23 @@ A publication created with a key waits as `awaiting_approval`. It goes out only 
 
 Stop the stack with `docker compose down`. Your data stays in Docker volumes; `docker compose down --volumes` deletes it.
 
+## Run it standalone
+
+The standalone setup, in `infra/standalone`, runs Web, Auth, API, and Worker in one container, beside PostgreSQL, Restate, and RustFS in their own. It has one address and needs no `.env`:
+
+```sh
+docker compose -f infra/standalone/compose.yaml up -d --build
+```
+
+Then open <http://localhost:3000>. The stack above uses that port too, so stop one before starting the other.
+
+- **Its address.** Caddy, inside the container, serves Web, Auth, and API at one address, as [One domain behind a reverse proxy](#one-domain-behind-a-reverse-proxy) describes. To host it, point your HTTPS proxy or tunnel at port 3000, and set `WEB_URL` to the public address, such as `https://pipewhere.example.com`. There is no `AUTH_URL` or `API_URL` to set.
+- **Settings.** Put `WEB_URL`, and `THREADS_APP_ID` and `THREADS_APP_SECRET` if you [connect Threads](#connect-a-threads-account), in `infra/standalone/.env`, then run the command above again.
+- **Secrets.** Each is generated on the first start and kept in a Docker volume. Back up the `data` volume with your database. It holds `CREDENTIALS_KEY`, without which every channel must be connected again.
+- **Managed services.** To use a PostgreSQL or Restate of your own, set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`, or `RESTATE_INGRESS_URL`, `RESTATE_ADMIN_URL`, and `WORKER_URL`, on the `app` service. `WORKER_URL` is where Restate reaches port 9080 of the container.
+- **When it does not start.** A failed setup step stops the container. `docker compose -f infra/standalone/compose.yaml logs app` shows why.
+- **Removing it.** `docker compose -f infra/standalone/compose.yaml down` keeps your data. Adding `--volumes` deletes it, and the secrets.
+
 ## Choose your addresses
 
 Web, Auth, and API each need an address that a browser can reach. `WEB_URL`, `AUTH_URL`, and `API_URL` in `.env` name them. Pipewhere works with either of two layouts. Choosing one changes those settings and your proxy, not Pipewhere itself.
