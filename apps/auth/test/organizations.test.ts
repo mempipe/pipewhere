@@ -112,10 +112,9 @@ test("an invitee joins through the link without a verified email; joining leaves
   assert.deepEqual(await activeOrganizations(invitee.userId), [null]);
 });
 
-// 00012 D1: any member can read an invitation's id, and any address without
-// an account can be signed up, so a claimed invitation must grant no more than
-// a member already holds. A role with a comma would also slip past Better
-// Auth's owner check, which compares the untrimmed parts.
+// 00012 D1: anyone who learns an invitation's id can sign up as its address,
+// if that has no account, so a claimed invitation must grant no more than a
+// member already holds. Better Auth reads a role with a comma as several.
 test("an invitation carries only the member role", async () => {
   const organization = await createOrganization(owner, "member-only");
   for (const role of ["admin", "owner", "member, owner", "member,admin"]) {

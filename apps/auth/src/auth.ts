@@ -47,9 +47,9 @@ export function authOptions(pool: Pool, env: AuthEnv) {
         // address (00012 D1). Set explicitly because Better Auth's default
         // depends on the id generator.
         requireEmailVerificationOnInvitation: false,
-        // Any member can read an invitation's id, and anyone can sign up as an
-        // address without an account, so an invitation must grant no more than
-        // a member holds. A promotion follows the join (00012 D1). Accepting
+        // Anyone who learns an invitation's id can sign up as its address, if
+        // that has no account, so an invitation must grant no more than a
+        // member holds. A promotion follows the join (00012 D1). Accepting
         // checks too, for an invitation stored before this rule.
         organizationHooks: {
           beforeCreateInvitation: async ({ invitation }) => memberOnly(invitation.role),
