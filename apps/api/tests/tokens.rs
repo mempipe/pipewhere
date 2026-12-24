@@ -18,7 +18,8 @@ fn unknown_kid_token(kid: &str) -> String {
         kid: Some(kid.to_owned()),
         ..Header::default()
     };
-    jsonwebtoken::encode(&header, &json!({}), &EncodingKey::from_secret(b"unused")).unwrap()
+    let key = EncodingKey::from_secret(b"unused").unwrap();
+    jsonwebtoken::encode(&header, &json!({}), &key).unwrap()
 }
 
 /// A key endpoint with no keys that answers after `delay`, and its fetch count.
