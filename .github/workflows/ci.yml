@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its last run. Each push to main has a
+# group of its own, so every commit there is checked.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -18,8 +20,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      # Without a version, setup-node keeps the runner's own Node and passes, so
+      # grep fails the step when none is found.
       - id: node
-        run: sed -n 's/^node = "\(.*\)"$/version=\1/p' .prototools >> "$GITHUB_OUTPUT"
+        run: sed -n 's/^node = "\(.*\)"$/version=\1/p' .prototools | grep . >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ steps.node.outputs.version }}
