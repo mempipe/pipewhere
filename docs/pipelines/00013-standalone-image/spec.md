@@ -16,15 +16,17 @@ Proposed: awaiting operator approval.
 
 `infra/standalone/process-compose.yaml` mirrors the main `compose.yaml`'s `depends_on` for the app:
 
-- the database setup, then Auth's migrations, then API's;
+- Auth's migrations, then API's;
 - Worker healthy, then its registration with Restate;
-- API after its migrations, a healthy Auth, and the registration.
+- API after its migrations, Auth's start, and the registration.
+
+`start.sh` runs the database setup before process-compose starts, so the superuser's password never reaches the processes.
 
 Caddy, per D5, has no counterpart there and waits for nothing. Until the services behind it are up it answers 502, and the container reports unhealthy.
 
 Compose starts the app container only once PostgreSQL and Restate are healthy, so process-compose does not wait for them.
 
-A one-off step that fails stops the container, as it stops `docker compose up`. A long-running process that exits is restarted. On stop, process-compose shuts processes down in reverse order. `tini` is the first process and starts it, so signals reach it and exited children are reaped. The app runs as an unprivileged user.
+A one-off step that fails stops the container. Docker then starts it again, and repeats this until the step succeeds. After a host reboot, Docker does not wait for PostgreSQL to be healthy, so the app has to try again. `docker compose up -d` can therefore succeed while the app keeps failing, and the container's logs show why. A long-running process that exits is restarted. On stop, process-compose shuts processes down in reverse order. `tini` is the first process and starts it, so signals reach it and exited children are reaped. The app runs as an unprivileged user.
 
 ### D3 — Secrets are generated once, without an `.env`
 
@@ -34,14 +36,18 @@ Overturns: 00001 D7, for the standalone deployment only. The main Compose stack 
 
 There are two kinds:
 
-- **Shared with infrastructure.** PostgreSQL's superuser password, and RustFS's access and secret keys. A one-off `secrets` step generates each into a shared volume before those containers start. PostgreSQL and RustFS read them through their images' `_FILE` settings. Those images run as their own users, so the files are readable by every container that mounts the volume. Only PostgreSQL, RustFS, and the app do.
+- **Shared with infrastructure.** PostgreSQL's superuser password, and RustFS's access and secret keys. A one-off `secrets` step generates them into two volumes before those containers start. PostgreSQL and RustFS read them through their images' `_FILE` settings. Those images run as their own users, so the files are readable by every container that mounts their volume. PostgreSQL and the app mount one, and only RustFS mounts the other.
 - **The app's own.** The two database roles' passwords, `BETTER_AUTH_SECRET`, and `CREDENTIALS_KEY`. The app generates each on first start into `/data/secrets.env` in its own volume, readable only by its user.
 
-A value given in the environment wins over a generated one.
+The files are the only source of these secrets. The app does not read them from its environment, so a host must give it a volume that lasts.
+
+Each process gets only the secrets its service needs, as in the main stack. Auth has its database URL and `BETTER_AUTH_SECRET`. API and Worker have theirs, `CREDENTIALS_KEY`, and the Threads app's secret. Web and Caddy have none.
+
+This separates environments, not users. All of the app's processes run as one user, so someone who can run code in Web can read the other services' files, and PostgreSQL's superuser password. In the main stack, Web's container holds none of them. Closing that gap needs a user for each service.
 
 This meets the condition 00001 D7 named for overturning it: a bring-up that generates the secrets itself, without a second copy. No installation shares a secret with another, which is the risk D7 guards against. OpenPost does the same when its secrets are not set.
 
-Losing the app's volume loses `CREDENTIALS_KEY`, which means connecting every channel again, as the README says for `.env`.
+Losing the app's volume loses `CREDENTIALS_KEY`, which means connecting every channel again, as the README says for `.env`. PostgreSQL keeps the password its volume was created with, so that password's volume has to be backed up with it.
 
 ### D4 — PostgreSQL, Restate, and RustFS run as their own containers
 
@@ -63,4 +69,4 @@ Proposed: awaiting operator approval.
 
 It costs a 47 MB binary and one more process. Web cannot do this job itself: under [infrastructure D8](../00001-infrastructure/spec.md) it has no route that forwards to Auth.
 
-Caddy replaces a client's `x-forwarded-for` with the address that connected to it. So a client cannot choose the address Auth's rate limits see. Behind a published port or an outer proxy that address is the same for everyone, so all clients share one limit, as they do in the main stack. Separate limits need a trusted outer proxy, which is [#67](https://github.com/mempipe/pipewhere/issues/67).
+Caddy replaces a client's `x-forwarded-for` with the address that connected to it. So a client cannot choose the address Auth's rate limits see. Behind a published port or an outer proxy that address is the same for everyone, so all clients share one limit. This is worse than the main stack behind one proxy, where Auth sees each client's own address. Separate limits here need Caddy to trust the outer proxy. Which proxies to trust is [#67](https://github.com/mempipe/pipewhere/issues/67)'s decision.

@@ -11,7 +11,7 @@ ARG PROCESS_COMPOSE_VERSION=v1.124.0
 ARG PROCESS_COMPOSE_SHA256_AMD64=487ce011d5324b4578d3ec1860aaa1dd3a95bd4b2b433e03791f73a23d215fd3
 ARG PROCESS_COMPOSE_SHA256_ARM64=98e02400a05d1da74a6506a4ffb2682b1205b18f02ecfbfdea1005f9389fc52d
 
-# psql runs the database setup.
+# start.sh sets the database up with psql.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends ca-certificates curl postgresql-client tini \
     && case "$TARGETARCH" in \
@@ -44,5 +44,5 @@ VOLUME /data
 # Browsers and clients use 8080. Restate calls Worker at 9080.
 EXPOSE 8080 9080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s \
-    CMD node -e "Promise.all(['', 'api/auth/ok', 'v1/openapi.json'].map((p) => fetch('http://127.0.0.1:8080/' + p))).then((r) => process.exit(r.every((x) => x.ok) ? 0 : 1), () => process.exit(1))"
+    CMD worker health && node -e "Promise.all(['', 'api/auth/ok', 'v1/openapi.json'].map((p) => fetch('http://127.0.0.1:8080/' + p))).then((r) => process.exit(r.every((x) => x.ok) ? 0 : 1), () => process.exit(1))"
 ENTRYPOINT ["tini", "--", "/opt/pipewhere/start.sh"]

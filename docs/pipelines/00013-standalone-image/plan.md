@@ -7,29 +7,35 @@ Builds [#62](https://github.com/mempipe/pipewhere/issues/62). It continues the c
 - [x] `infra/standalone/start.sh`: the app's secrets, its address, and where PostgreSQL and Restate are. D3, D4, D5.
 - [x] `infra/standalone/Caddyfile`: one address for Web, Auth, and API. D5.
 - [x] `infra/standalone/compose.yaml`: the `secrets` step, PostgreSQL, Restate, RustFS, and the app, on Compose 5.1 as well as later versions. D1, D3, D4.
-- [x] README: how to run it, host it, and point it at managed services.
+- [x] `infra/standalone/check.sh`: the intent's outcome, checked on fresh volumes. No CI job runs it, because the intent leaves one out of scope.
+- [x] README: how to run it, host it, back it up, and use another PostgreSQL or Restate.
 
 ## Verified
 
 On 2026-12-25, on macOS on Apple silicon, so the image is `linux/arm64`. The app image is 722 MB.
 
-- **An end-to-end script on fresh volumes.** `WEB_URL` was `http://localhost:3000/`, with a trailing slash to check that it is removed. Every check passed:
-  - `docker compose up --wait` reports every container healthy, after about 10 seconds.
-  - The app publishes only 8080, at `127.0.0.1:3000`. Web, Auth, and API answer there, and `/health` falls through to Web's 404.
+- **`infra/standalone/check.sh`, on fresh volumes, with Compose 5.6.0.** It builds the image and starts the setup in a Compose project of its own, and removes that project afterwards. `WEB_URL` has a trailing slash, to check that it is removed. Every check passed:
+  - `docker compose up --wait` succeeds: PostgreSQL, Restate, and the app are healthy, and RustFS, which has no health check, is running.
+  - Web, Auth, and API answer at `http://localhost:3000`.
+  - Only Auth, API, and Worker have a secret in their environment.
   - Sign-up, organization creation, and reading the organization through API with the session's token.
-  - A publication on a disconnected channel ends `failed`, which takes Worker's poller, Restate, and a run, per 00003 D3. The scheduler reports `stalled: false`.
-  - After `docker compose restart`, the secrets are unchanged, the account signs in, and the publication is still there.
-- **A browser.** In Chrome, a new person signed up, created an organization, and opened its page, which listed its channels. That run had the same address.
+  - A publication on a channel with no access ends `failed`, which takes Worker's poller, Restate, and a run, per 00003 D3.
+  - After a restart, the account signs in and the publication is still there.
+- **A browser, at `b8f1ddf`.** In Chrome, a new person signed up, created an organization, and opened its page, which listed its channels.
 - **MCP at one address.** With both of its URLs set to `http://localhost:3000`, `list_channels` and `list_publications` answered.
 - **The Caddyfile's rules,** run from the image with upstreams that echo their request. Only Auth receives the `Cookie` header. A client's own `x-forwarded-for` is replaced.
-- **Failures.** A wrong `POSTGRES_PASSWORD` stops the container with "password authentication failed", and a missing `WEB_URL` with a message that names it. Both exit 2. `docker compose stop` exits 0.
-- **Secrets.** `/data/secrets.env` has mode 600, and no generated value appears in the containers' logs.
-- **Compose versions.** Compose 2.40.3, 5.1.0, 5.1.1, and 5.1.3 refused the file while the four services used a profile. With `scale: 0` they accept it. Compose 5.1.0 also built the image. The end-to-end script ran on 5.6.0.
+- **Failures.** Each was started by hand from the same image:
+  - With no `WEB_URL`, the container exits 2 with a message that names it.
+  - With a password PostgreSQL does not accept, `up -d` succeeds and the app's container keeps restarting. Its log says "password authentication failed". Removing the `postgres-secrets` volume and keeping `postgres` causes this, as an incomplete backup would.
+  - With Worker suspended, `worker health` fails, so the container's health check does too.
+- **Secrets.** `/data/secrets.env` and the files the services read have mode 600. RustFS's container sees only its own two keys. With `THREADS_APP_ID` and `THREADS_APP_SECRET` set, API starts, which it refuses to do with only one of them.
+- **A PostgreSQL user that is not a superuser.** `setup.sql` stops with `must be able to SET ROLE "pipewhere_auth"` for a `CREATEROLE` user that owns the database, on 18.6.
+- **Compose versions.** Compose 2.40.3, 5.1.0, 5.1.1, and 5.1.3 refused the file while the four services used a profile. With `scale: 0` they accept it. Compose 5.1.0 also built the image, at `b8f1ddf`.
 
 ## Not verified
 
 - `linux/amd64`. Its process-compose checksum is the release's, but the image was not built for it.
 - A public HTTPS address, through a proxy or a tunnel.
-- A managed PostgreSQL or Restate. Restate Cloud would have to reach Worker at a public `WORKER_URL`.
+- A PostgreSQL or Restate outside the Compose file. A PostgreSQL that requires TLS and a Restate that requires a token, such as Restate Cloud, cannot work: Pipewhere has no setting for either.
 - Connecting a real Mastodon or Threads account.
 - Upgrading over existing volumes.
