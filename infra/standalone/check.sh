@@ -32,9 +32,11 @@ is "Auth serves /api-key" "$(curl -s -X POST $url/api-key/token | jq -r .code)" 
 secrets() { compose exec -T app sh -c 'cat /secrets/password; echo; sed "s/.*=//" /data/secrets.env'; }
 secrets=$(secrets)
 is "the app has its five secrets" "$(echo "$secrets" | grep -c .)" 5
+# The one line expected is the user's name, which shows that the command ran.
 for user in web caddy; do
     is "$user can read none of them" "$(compose exec -T -u $user app sh -c \
-        'cat /secrets/* /data/* /tmp/*.env /proc/[0-9]*/environ 2>/dev/null' | grep -acF "$secrets")" 0
+        'echo "user=$(id -un)"; cat /secrets/* /data/* /tmp/*.env /proc/[0-9]*/environ 2>/dev/null' |
+        grep -acF "user=$user"$'\n'"$secrets")" 1
 done
 
 name=check-$RANDOM
@@ -59,4 +61,4 @@ compose up -d --wait
 : >"$cookies"
 is "the account signs in after a restart" "$(auth $url/api/auth/sign-in/email -d "{\"email\":\"$email\",\"password\":\"$password\"}" | jq -r .user.email)" "$email"
 is "the publication is still there" "$(state)" failed
-is "the secrets are the same" "$(secrets)" "$secrets"
+is "the secrets are the same" "$(secrets | shasum)" "$(echo "$secrets" | shasum)"

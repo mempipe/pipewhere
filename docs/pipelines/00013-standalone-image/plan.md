@@ -14,7 +14,7 @@ Builds [#62](https://github.com/mempipe/pipewhere/issues/62). It continues the c
 
 On 2026-12-25, on macOS on Apple silicon, so the image is `linux/arm64`. The app image is 722 MB.
 
-- **`infra/standalone/check.sh`, on fresh volumes, with Compose 5.6.0.** It builds the image and starts the setup in a Compose project of its own, and removes that project afterwards. `WEB_URL` has a trailing slash, to check that it is removed. Every check passed:
+- **`infra/standalone/check.sh`, on fresh volumes, with Compose 5.6.0.** It builds the image and starts the setup in a Compose project of its own, whose containers and volumes it removes afterwards. `WEB_URL` has a trailing slash, to check that it is removed. Every check passed:
   - `docker compose up --wait` succeeds: PostgreSQL, Restate, and the app are healthy, and RustFS, which has no health check, is running.
   - Web, Auth, and API answer at `http://localhost:3000`.
   - The users Web and Caddy run as can read none of the secrets, in files or in any process's environment.

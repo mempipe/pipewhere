@@ -54,6 +54,7 @@ DATABASE_URL=postgres://pipewhere_api:$API_DB_PASSWORD@$database
 CREDENTIALS_KEY=$CREDENTIALS_KEY
 THREADS_APP_SECRET=${THREADS_APP_SECRET:-}
 END
+# An operator may have set any of these on the container, which exports it.
 unset POSTGRES_PASSWORD THREADS_APP_SECRET AUTH_DB_PASSWORD API_DB_PASSWORD BETTER_AUTH_SECRET CREDENTIALS_KEY
 
 exec process-compose up --config=/opt/pipewhere/process-compose.yaml \

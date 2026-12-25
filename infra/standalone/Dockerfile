@@ -37,7 +37,7 @@ COPY infra/postgres/setup.sql infra/standalone/process-compose.yaml infra/standa
 
 # start.sh and process-compose run as root, and process-compose starts each
 # service as its own user, so no service can read another's secrets.
-RUN for user in auth api web caddy; do useradd --create-home "$user"; done
+RUN useradd auth && useradd api && useradd web && useradd --create-home caddy
 VOLUME /data
 # Browsers and clients use 8080. Restate calls Worker at 9080.
 EXPOSE 8080 9080
