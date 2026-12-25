@@ -1,7 +1,8 @@
 #!/bin/sh
 # Reads the app's settings, sets the database up, and hands the container to
 # process-compose. process-compose passes its environment to every process, so
-# no secret is exported: Auth, and API with Worker, each get a file of their own.
+# the secrets go into files that only root reads: one for Auth, and one for API
+# and Worker.
 set -eu
 
 secrets=/data/secrets.env
@@ -53,7 +54,7 @@ DATABASE_URL=postgres://pipewhere_api:$API_DB_PASSWORD@$database
 CREDENTIALS_KEY=$CREDENTIALS_KEY
 THREADS_APP_SECRET=${THREADS_APP_SECRET:-}
 END
-unset POSTGRES_PASSWORD THREADS_APP_SECRET
+unset POSTGRES_PASSWORD THREADS_APP_SECRET AUTH_DB_PASSWORD API_DB_PASSWORD BETTER_AUTH_SECRET CREDENTIALS_KEY
 
 exec process-compose up --config=/opt/pipewhere/process-compose.yaml \
     --tui=false --no-server --ordered-shutdown

@@ -101,7 +101,7 @@ Then open <http://localhost:3000>. The stack above uses that port too, so stop o
   - `postgres`, the database;
   - `postgres-secrets`, which holds the password that database was created with. Without it the app cannot sign in to a restored `postgres` volume;
   - `data`, which holds `CREDENTIALS_KEY`. Without it every channel must be connected again.
-- **Your own PostgreSQL.** Set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` on the `app` service. The database must exist, the user must be a superuser, and the server must accept connections without TLS. Many managed services do not meet the last two.
+- **Your own PostgreSQL.** Set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` on the `app` service. The database must exist, and the user must be a superuser, which many managed services do not give you. If the server requires TLS, set `PGSSLMODE` to `require` too. If its certificate comes from a private authority, mount that authority's certificate and name the file in `NODE_EXTRA_CA_CERTS`.
 - **Your own Restate.** Set `RESTATE_INGRESS_URL`, `RESTATE_ADMIN_URL`, and `WORKER_URL` on the `app` service. `WORKER_URL` is where Restate reaches port 9080 of the container. Keep that port on a private network, because Worker does not check who calls it. Restate must accept requests without a token, so Restate Cloud does not work.
 - **When it does not start.** `docker compose -f infra/standalone/compose.yaml logs app` shows why. When a setup step fails, the container stops and Docker starts it again, until the cause is fixed.
 - **Removing it.** `docker compose -f infra/standalone/compose.yaml down` keeps your data. Adding `--volumes` deletes it, and the secrets.

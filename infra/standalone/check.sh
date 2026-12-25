@@ -1,7 +1,8 @@
 #!/bin/bash
 # Runs the standalone setup on fresh volumes in a Compose project of its own,
-# checks intent 00013's outcome, and removes that project. Needs port 3000 free,
-# and curl and jq:
+# checks intent 00013's outcome, and removes its containers and volumes. It keeps
+# the images, so the next run is fast, and does not read .env. Needs port 3000
+# free, and curl and jq:
 #   infra/standalone/check.sh
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -10,8 +11,9 @@ url=http://localhost:3000
 cookies=$(mktemp)
 email=check@example.com password=$(openssl rand -hex 12)
 
-compose() { WEB_URL="$url/" docker compose -p pipewhere-standalone-check "$@"; }
+compose() { WEB_URL="$url/" docker compose -p pipewhere-standalone-check --env-file /dev/null "$@"; }
 cleanup() { compose down --volumes >/dev/null 2>&1; rm -f "$cookies"; }
+[ -z "$(compose ps -aq)" ] || { echo "The project pipewhere-standalone-check exists. Another check is running, or one was killed."; exit 1; }
 trap cleanup EXIT
 
 is() {
@@ -27,10 +29,13 @@ is "Web answers" "$(status $url/)" 200
 is "Auth answers" "$(status $url/api/auth/ok)" 200
 is "API answers" "$(status $url/v1/openapi.json)" 200
 is "Auth serves /api-key" "$(curl -s -X POST $url/api-key/token | jq -r .code)" API_KEY_MISSING
-is "processes other than Auth, API, and Worker hold no secret" "$(compose exec -T app sh -c '
-    for p in /proc/[0-9]*; do
-        grep -qE "(PASSWORD|SECRET|_KEY|DATABASE_URL)=[[:alnum:]]" "$p/environ" 2>/dev/null && tr "\0" " " <"$p/cmdline" && echo
-    done | sort')" "$(printf 'api serve \nnode src/server.ts \nworker serve ')"
+secrets() { compose exec -T app sh -c 'cat /secrets/password; echo; sed "s/.*=//" /data/secrets.env'; }
+secrets=$(secrets)
+is "the app has its five secrets" "$(echo "$secrets" | grep -c .)" 5
+for user in web caddy; do
+    is "$user can read none of them" "$(compose exec -T -u $user app sh -c \
+        'cat /secrets/* /data/* /tmp/*.env /proc/[0-9]*/environ 2>/dev/null' | grep -acF "$secrets")" 0
+done
 
 name=check-$RANDOM
 auth $url/api/auth/sign-up/email -d "{\"name\":\"Check\",\"email\":\"$email\",\"password\":\"$password\"}" >/dev/null
@@ -49,8 +54,9 @@ state() { curl -s -H "$bearer" "$publications/$publication" | jq -r .state; }
 for _ in $(seq 30); do [ "$(state)" = failed ] && break; sleep 1; done
 is "a publication runs to its outcome" "$(state)" failed
 
-compose restart >/dev/null 2>&1
-compose up -d --wait >/dev/null 2>&1
+compose restart
+compose up -d --wait
 : >"$cookies"
 is "the account signs in after a restart" "$(auth $url/api/auth/sign-in/email -d "{\"email\":\"$email\",\"password\":\"$password\"}" | jq -r .user.email)" "$email"
 is "the publication is still there" "$(state)" failed
+is "the secrets are the same" "$(secrets)" "$secrets"

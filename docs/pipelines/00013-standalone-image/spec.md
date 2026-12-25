@@ -20,13 +20,13 @@ Proposed: awaiting operator approval.
 - Worker healthy, then its registration with Restate;
 - API after its migrations, Auth's start, and the registration.
 
-`start.sh` runs the database setup before process-compose starts, so the superuser's password never reaches the processes.
+`start.sh` runs the database setup before process-compose starts, so no process is given the superuser's password.
 
 Caddy, per D5, has no counterpart there and waits for nothing. Until the services behind it are up it answers 502, and the container reports unhealthy.
 
 Compose starts the app container only once PostgreSQL and Restate are healthy, so process-compose does not wait for them.
 
-A one-off step that fails stops the container. Docker then starts it again, and repeats this until the step succeeds. After a host reboot, Docker does not wait for PostgreSQL to be healthy, so the app has to try again. `docker compose up -d` can therefore succeed while the app keeps failing, and the container's logs show why. A long-running process that exits is restarted. On stop, process-compose shuts processes down in reverse order. `tini` is the first process and starts it, so signals reach it and exited children are reaped. The app runs as an unprivileged user.
+A one-off step that fails stops the container. Docker then starts it again, and repeats this until the step succeeds. After a host reboot, Docker does not wait for PostgreSQL to be healthy, so the app has to try again. `docker compose up -d` can therefore succeed while the app keeps failing, and the container's logs show why. A long-running process that exits is restarted. On stop, process-compose shuts processes down in reverse order. `tini` is the first process and starts it, so signals reach it and exited children are reaped. `start.sh` and process-compose run as root, so that process-compose can start each service as a user of its own, per D3. Neither listens on the network, and every service that does is unprivileged.
 
 ### D3 — Secrets are generated once, without an `.env`
 
@@ -36,14 +36,16 @@ Overturns: 00001 D7, for the standalone deployment only. The main Compose stack 
 
 There are two kinds:
 
-- **Shared with infrastructure.** PostgreSQL's superuser password, and RustFS's access and secret keys. A one-off `secrets` step generates them into two volumes before those containers start. PostgreSQL and RustFS read them through their images' `_FILE` settings. Those images run as their own users, so the files are readable by every container that mounts their volume. PostgreSQL and the app mount one, and only RustFS mounts the other.
-- **The app's own.** The two database roles' passwords, `BETTER_AUTH_SECRET`, and `CREDENTIALS_KEY`. The app generates each on first start into `/data/secrets.env` in its own volume, readable only by its user.
+- **Shared with infrastructure.** PostgreSQL's superuser password, and RustFS's access and secret keys. A one-off `secrets` step generates them into two volumes before those containers start. PostgreSQL and RustFS read them through their images' `_FILE` settings. Each file is readable only by the user its image runs as. PostgreSQL and the app mount one volume, and only RustFS mounts the other.
+- **The app's own.** The two database roles' passwords, `BETTER_AUTH_SECRET`, and `CREDENTIALS_KEY`. The app generates each on first start into `/data/secrets.env` in its own volume, readable only by root.
 
 The files are the only source of these secrets. The app does not read them from its environment, so a host must give it a volume that lasts.
 
-Each process gets only the secrets its service needs, as in the main stack. Auth has its database URL and `BETTER_AUTH_SECRET`. API and Worker have theirs, `CREDENTIALS_KEY`, and the Threads app's secret. Web and Caddy have none.
+Sharing a container does not mean sharing secrets, so [infrastructure D2 and D8](../00001-infrastructure/spec.md) still hold. Each service runs as its own user and is given only its own secrets:
 
-This separates environments, not users. All of the app's processes run as one user, so someone who can run code in Web can read the other services' files, and PostgreSQL's superuser password. In the main stack, Web's container holds none of them. Closing that gap needs a user for each service.
+- Auth has its database URL and `BETTER_AUTH_SECRET`.
+- API and Worker share a user, as they share a database role. They have their database URL, `CREDENTIALS_KEY`, and the Threads app's secret, which only API uses.
+- Web and Caddy have none. Someone who can run code in either cannot read the others' secrets, or PostgreSQL's superuser password.
 
 This meets the condition 00001 D7 named for overturning it: a bring-up that generates the secrets itself, without a second copy. No installation shares a secret with another, which is the risk D7 guards against. OpenPost does the same when its secrets are not set.
 

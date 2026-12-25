@@ -5,7 +5,7 @@ version: "0.5"
 
 processes:
   auth-migrate:
-    command: exec node src/migrate.ts
+    command: exec setpriv --reuid=auth --regid=auth --init-groups node src/migrate.ts
     working_dir: /opt/pipewhere/auth/apps/auth
     env_file: /tmp/auth.env
     environment:
@@ -14,7 +14,7 @@ processes:
       restart: exit_on_failure
 
   auth:
-    command: exec node src/server.ts
+    command: exec setpriv --reuid=auth --regid=auth --init-groups node src/server.ts
     working_dir: /opt/pipewhere/auth/apps/auth
     env_file: /tmp/auth.env
     environment:
@@ -27,7 +27,7 @@ processes:
       restart: always
 
   api-migrate:
-    command: exec api migrate
+    command: exec setpriv --reuid=api --regid=api --init-groups api migrate
     env_file: /tmp/api.env
     depends_on:
       # API's tables hold foreign keys into auth, so Auth's migrations run first.
@@ -37,7 +37,7 @@ processes:
       restart: exit_on_failure
 
   worker:
-    command: exec worker serve
+    command: exec setpriv --reuid=api --regid=api --init-groups worker serve
     env_file: /tmp/api.env
     environment:
       - PORT=9080
@@ -53,7 +53,7 @@ processes:
       restart: always
 
   worker-register:
-    command: exec worker register
+    command: exec setpriv --reuid=api --regid=api --init-groups worker register
     depends_on:
       worker:
         condition: process_healthy
@@ -61,7 +61,7 @@ processes:
       restart: exit_on_failure
 
   api:
-    command: exec api serve
+    command: exec setpriv --reuid=api --regid=api --init-groups api serve
     env_file: /tmp/api.env
     environment:
       - PORT=3002
@@ -77,7 +77,7 @@ processes:
       restart: always
 
   web:
-    command: exec node apps/web/server.js
+    command: exec setpriv --reuid=web --regid=web --init-groups node apps/web/server.js
     working_dir: /opt/pipewhere/web
     environment:
       - NODE_ENV=production
@@ -91,6 +91,8 @@ processes:
       restart: always
 
   caddy:
-    command: exec caddy run --config /opt/pipewhere/Caddyfile
+    command: exec setpriv --reuid=caddy --regid=caddy --init-groups caddy run --config /opt/pipewhere/Caddyfile
+    environment:
+      - HOME=/home/caddy
     availability:
       restart: always

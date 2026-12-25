@@ -35,11 +35,9 @@ COPY --from=auth /app /opt/pipewhere/auth
 COPY --from=web /app /opt/pipewhere/web
 COPY infra/postgres/setup.sql infra/standalone/process-compose.yaml infra/standalone/Caddyfile infra/standalone/start.sh /opt/pipewhere/
 
-RUN useradd --system --create-home pipewhere \
-    && mkdir /data \
-    && chown pipewhere:pipewhere /data
-
-USER pipewhere
+# start.sh and process-compose run as root, and process-compose starts each
+# service as its own user, so no service can read another's secrets.
+RUN for user in auth api web caddy; do useradd --create-home "$user"; done
 VOLUME /data
 # Browsers and clients use 8080. Restate calls Worker at 9080.
 EXPOSE 8080 9080
