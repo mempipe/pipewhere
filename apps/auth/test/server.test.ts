@@ -15,21 +15,22 @@ before(async () => {
 
 after(() => instance.close());
 
-test("Auth keeps running when PostgreSQL closes its idle connection", async (t) => {
+test("Auth outlives an idle connection PostgreSQL closes", { timeout: 30_000 }, async (t) => {
   const { env, adminPool } = instance;
+  // Tells the server's connections from the harness's own.
+  const databaseUrl = new URL(env.databaseUrl);
+  databaseUrl.searchParams.set("application_name", "auth-under-test");
   const server = spawn(
     process.execPath,
     [fileURLToPath(new URL("../src/server.ts", import.meta.url))],
     {
       env: {
         ...process.env,
-        DATABASE_URL: env.databaseUrl,
+        DATABASE_URL: databaseUrl.toString(),
         BETTER_AUTH_SECRET: env.secret,
         AUTH_URL: env.authUrl,
         WEB_URL: env.webUrl,
         PORT: "0",
-        // Tells its connections from the harness's own.
-        PGAPPNAME: "auth-under-test",
       },
       stdio: ["ignore", "pipe", "pipe"],
     },
@@ -47,7 +48,8 @@ test("Auth keeps running when PostgreSQL closes its idle connection", async (t) 
 
   const logged = once(createInterface({ input: server.stderr }), "line");
   const { rowCount } = await adminPool.query(
-    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'auth-under-test'",
+    `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+     WHERE datname = current_database() AND application_name = 'auth-under-test'`,
   );
   assert.ok(rowCount, "Auth had no idle connection to close");
   const [line] = await Promise.race([logged, exited]);
