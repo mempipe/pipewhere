@@ -4,8 +4,11 @@ import { once } from "node:events";
 import { type AddressInfo, connect, createServer, type Socket } from "node:net";
 import { createInterface } from "node:readline";
 import { pipeline } from "node:stream";
+import { text } from "node:stream/consumers";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+
+import pg from "pg";
 
 import { startInstance, type TestInstance } from "./harness.ts";
 
@@ -17,8 +20,8 @@ let keys: string;
 // connections as a crash does, without a crash on the server every test shares.
 const connections = new Set<Socket>();
 const proxy = createServer((socket) => {
-  const { hostname, port } = new URL(instance.env.databaseUrl);
-  pipeline(socket, connect(Number(port || 5432), hostname), socket, () => {});
+  const { host, port } = new pg.Client({ connectionString: instance.env.databaseUrl });
+  pipeline(socket, connect(port, host), socket, () => {});
   connections.add(socket);
   socket.on("close", () => connections.delete(socket));
 });
@@ -40,7 +43,10 @@ before(async () => {
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  const [listening] = await once(createInterface({ input: server.stdout! }), "line");
+  const { value: listening } = await createInterface({ input: server.stdout! })
+    [Symbol.asyncIterator]()
+    .next();
+  if (!listening) assert.fail(`Auth did not start: ${await text(server.stderr!)}`);
   keys = `http://127.0.0.1:${listening.split(" ").at(-1)}/api/auth/jwks`;
 });
 
