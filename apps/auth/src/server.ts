@@ -7,9 +7,15 @@ import { readEnv } from "./env.ts";
 
 const env = readEnv();
 const pool = new pg.Pool({ connectionString: env.databaseUrl });
+// PostgreSQL closes idle connections when it restarts, and an unhandled `error`
+// event ends the process. The pool drops the connection and opens another when
+// it is next needed.
+pool.on("error", (error) => {
+  console.error(`auth lost an idle database connection: ${error.message}`);
+});
 const app = createApp(createAuth(pool, env), env);
 const port = Number(process.env.PORT ?? 3001);
 
-serve({ fetch: app.fetch, port }, () => {
-  console.log(`auth listening on ${port}`);
+serve({ fetch: app.fetch, port }, (address) => {
+  console.log(`auth listening on ${address.port}`);
 });
