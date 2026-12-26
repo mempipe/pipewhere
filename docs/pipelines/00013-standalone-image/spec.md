@@ -55,7 +55,12 @@ Losing the app's volume loses `CREDENTIALS_KEY`, which means connecting every ch
 
 The operator chose this on 2026-12-05.
 
-The app reads where they are from `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_DB`, `RESTATE_INGRESS_URL`, `RESTATE_ADMIN_URL`, and `WORKER_URL`. The defaults name the containers in `infra/standalone/compose.yaml`, so a managed PostgreSQL or Restate can replace them by setting these. The database must exist, as it does in the Compose file's PostgreSQL. The app runs the main stack's `setup.sql` in it as the superuser it is given.
+The app reads where they are from `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_DB`, `RESTATE_INGRESS_URL`, `RESTATE_ADMIN_URL`, and `WORKER_URL`. The defaults name the containers in `infra/standalone/compose.yaml`, so setting these replaces them:
+
+- **PostgreSQL, managed or your own.** The database must exist, as it does in the Compose file's PostgreSQL. The app runs the main stack's `setup.sql` in it as the user it is given. That user is a superuser, or can create roles and owns the database.
+- **A Restate that takes no token.** Restate Cloud requires one, and Worker cannot send it. That is [#80](https://github.com/mempipe/pipewhere/issues/80).
+
+The operator approved these limits on 2026-12-26.
 
 RustFS runs, but nothing reads or writes objects until media, in [intent 00005](../00005-media-capabilities/intent.md).
 

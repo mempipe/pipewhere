@@ -40,7 +40,7 @@ database="${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-pipew
 if [ -z "${POSTGRES_PASSWORD:-}" ] && [ -n "${POSTGRES_PASSWORD_FILE:-}" ]; then
     POSTGRES_PASSWORD=$(cat "$POSTGRES_PASSWORD_FILE")
 fi
-: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD or POSTGRES_PASSWORD_FILE to the password of the database superuser}"
+: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD or POSTGRES_PASSWORD_FILE to the password of POSTGRES_USER}"
 PGPASSWORD="$POSTGRES_PASSWORD" psql "postgres://${POSTGRES_USER:-postgres}@$database" \
     -v auth_password="$AUTH_DB_PASSWORD" -v api_password="$API_DB_PASSWORD" \
     -f /opt/pipewhere/setup.sql

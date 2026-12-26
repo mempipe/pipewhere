@@ -30,13 +30,13 @@ On 2026-12-25, on macOS on Apple silicon, so the image is `linux/arm64`. The app
   - With Worker suspended, `worker health` fails, so the container's health check does too.
 - **Secrets.** Auth's user can read only Auth's secrets, and API's user only API's. RustFS's container sees only its own two keys. With `THREADS_APP_ID` and `THREADS_APP_SECRET` set, API starts, which it refuses to do with only one of them.
 - **A PostgreSQL outside the Compose file, with TLS.** The image ran against a `postgres:18.6` that refuses plain connections and has a certificate from a private authority. With `PGSSLMODE=require` and `NODE_EXTRA_CA_CERTS`, the app became healthy and `pg_stat_ssl` showed both roles on TLS. Without `NODE_EXTRA_CA_CERTS`, Auth refused the certificate. Without `PGSSLMODE`, Auth connected without TLS and was refused.
-- **A PostgreSQL user that is not a superuser.** `setup.sql` stops with `must be able to SET ROLE "pipewhere_auth"` for a `CREATEROLE` user that owns the database, on 18.6.
+- **A PostgreSQL user that is not a superuser.** The image ran against a separate `postgres:18.6`, as a `CREATEROLE` user that owns the database. Sign-up, organization creation, and reading the organization through API worked, and the app became healthy again after a restart. Before `setup.sql` granted that user the two roles, it stopped with `must be able to SET ROLE "pipewhere_auth"`. No automated test covers this. The tests share one server, and a second such user there could not alter roles it did not create.
 - **Compose versions.** Compose 2.40.3, 5.1.0, 5.1.1, and 5.1.3 refused the file while the four services used a profile. With `scale: 0` they accept it. Compose 5.1.0 also built the image, at `b8f1ddf`.
 
 ## Not verified
 
 - `linux/amd64`. Its process-compose checksum is the release's, but the image was not built for it.
 - A public HTTPS address, through a proxy or a tunnel.
-- A PostgreSQL from a managed service, or a Restate outside the Compose file. A Restate that requires a token, such as Restate Cloud, cannot work: Pipewhere has no setting for it.
+- A PostgreSQL from a managed service, or a Restate outside the Compose file. A Restate that requires a token, such as Restate Cloud, cannot work until [#80](https://github.com/mempipe/pipewhere/issues/80).
 - Connecting a real Mastodon or Threads account.
 - Upgrading over existing volumes.
