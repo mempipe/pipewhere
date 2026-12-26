@@ -181,7 +181,7 @@ Meta sends the browser back to Web only at an HTTPS address that is not `localho
 
 Without the two settings, Connect Threads says the deployment has no Meta app. An account that is not a tester cannot approve the app.
 
-A connected account's access lasts 60 days. Pipewhere does not renew it yet ([#60](https://github.com/lxcid/pipewhere/issues/60)), so connect the account again within 60 days. After that, its publications fail and the channel shows its access as revoked.
+A connected account's access lasts 60 days. Pipewhere does not renew it yet ([#60](https://github.com/mempipe/pipewhere/issues/60)), so connect the account again within 60 days. After that, its publications fail and the channel shows its access as revoked.
 
 Threads allows each account 250 posts in 24 hours, counted across every app and organization that posts for it. A publication past that fails, and its reason names the cap.
 

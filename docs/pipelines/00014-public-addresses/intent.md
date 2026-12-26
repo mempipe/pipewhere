@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 
 # Intent 00014 — Serving Pipewhere from subdomains or from one domain
