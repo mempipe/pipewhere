@@ -4,15 +4,11 @@
 
 ### D1 — The app image copies the four service images; its own Compose file builds them
 
-Proposed: awaiting operator approval.
-
 `infra/standalone/Dockerfile` copies API's and Worker's binaries, Auth's install, and Web's standalone build out of the images their own Dockerfiles build. Compose passes them in as named build contexts, so each build step lives in one place. The four services appear in the Compose file with `scale: 0`, so they are built and never run. A profile would hide them too, but Compose 2.40 and 5.1 then refuse the file.
 
 `infra/standalone/compose.yaml` builds it and runs it beside PostgreSQL, Restate, and RustFS, with the images and versions the main stack uses. It is separate from the main `compose.yaml` because Compose interpolates a whole file before building any service in it, and the main file requires every secret in `.env`.
 
 ### D2 — process-compose runs the app's processes in Compose's order
-
-Proposed: awaiting operator approval.
 
 `infra/standalone/process-compose.yaml` mirrors the main `compose.yaml`'s `depends_on` for the app:
 
@@ -29,8 +25,6 @@ Compose starts the app container only once PostgreSQL and Restate are healthy, s
 A one-off step that fails stops the container. Docker then starts it again, and repeats this until the step succeeds. After a host reboot, Docker does not wait for PostgreSQL to be healthy, so the app has to try again. `docker compose up -d` can therefore succeed while the app keeps failing, and the container's logs show why. A long-running process that exits is restarted. On stop, process-compose shuts processes down in reverse order. `tini` is the first process and starts it, so signals reach it and exited children are reaped. `start.sh` and process-compose run as root, so that process-compose can start each service as a user of its own, per D3. Neither listens on the network, and every service that does is unprivileged.
 
 ### D3 — Secrets are generated once, without an `.env`
-
-Proposed: awaiting operator approval.
 
 Overturns: 00001 D7, for the standalone deployment only. The main Compose stack still reads every secret from `.env`.
 
@@ -65,8 +59,6 @@ The operator approved these limits on 2026-12-26.
 RustFS runs, but nothing reads or writes objects until media, in [intent 00005](../00005-media-capabilities/intent.md).
 
 ### D5 — Caddy inside the image gives the app one address
-
-Proposed: awaiting operator approval.
 
 [00014](../00014-public-addresses/spec.md) documents one domain behind a reverse proxy that the operator runs, and left a proxy inside this image to this pipeline. The image includes one. `infra/standalone/Caddyfile` has the paths of 00014 D1 and removes the `Cookie` header from requests to Web and API, as D1 says.
 
