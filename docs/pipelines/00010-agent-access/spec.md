@@ -28,8 +28,6 @@ What would overturn this: a feature that needs state reconstructed at a past tim
 
 ### D3 — The log is an append-only table written with each change
 
-Proposed: awaiting operator approval.
-
 Each action through API writes one row, in the same transaction as the change it records. The row holds the publication, the action, the actor, the time, and the fields the action changed. The `publication` row stays the source of truth for current state. `publication_attempt` stays the record of Worker's executions. The log does not repeat them.
 
 A test checks that each action endpoint writes exactly one row, so an action that forgets to log fails the build rather than leaving a silent gap.

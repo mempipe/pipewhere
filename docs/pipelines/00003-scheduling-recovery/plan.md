@@ -381,7 +381,7 @@ Not verified:
 
 ## #31 — scheduler visibility
 
-PR [#40](https://github.com/lxcid/pipewhere/pull/40), for approved D10 and proposed D20.
+PR [#40](https://github.com/mempipe/pipewhere/pull/40), for approved D10 and proposed D20.
 
 - API's migration adds `pipewhere.scheduler_tick`, initially empty. A boolean primary key and check permit only one row, and its completion time cannot be null.
 - `scheduler::record_tick` in API's library records PostgreSQL's clock after the poller's query and every send succeed. An empty tick counts. A failed or partially sent tick leaves the last completion unchanged. A failure to record the tick fails the tick.
