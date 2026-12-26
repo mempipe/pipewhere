@@ -109,6 +109,7 @@ Then open <http://localhost:3000>. The stack above uses that port too, so stop o
   - **For PostgreSQL,** `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. The database must exist. The user must be allowed to create roles (`CREATEROLE`) and must own the database, or be a superuser. Keep the same user afterwards, because by default only it or a superuser can change the two roles.
   - **For a PostgreSQL that requires TLS,** also `PGSSLMODE`, as `require`. If its certificate comes from a private authority, mount that authority's certificate and name the file in `NODE_EXTRA_CA_CERTS`.
   - **For Restate,** `RESTATE_INGRESS_URL`, `RESTATE_ADMIN_URL`, and `WORKER_URL`, which is where Restate reaches port 9080 of the container. Keep that port on a private network, because Worker does not check who calls it. Restate must accept requests without a token, so Restate Cloud does not work yet ([#80](https://github.com/mempipe/pipewhere/issues/80)).
+
 - **When it does not start.** `docker compose -f infra/standalone/compose.yaml logs app` shows why. When a setup step fails, the container stops and Docker starts it again, until the cause is fixed.
 - **Removing it.** `docker compose -f infra/standalone/compose.yaml down` keeps your data. Adding `--volumes` deletes it, and the secrets.
 
