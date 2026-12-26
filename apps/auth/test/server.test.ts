@@ -1,59 +1,66 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
+import { type AddressInfo, connect, createServer, type Socket } from "node:net";
 import { createInterface } from "node:readline";
+import { pipeline } from "node:stream";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { startInstance, type TestInstance } from "./harness.ts";
 
 let instance: TestInstance;
+let server: ChildProcess;
+let keys: string;
+
+// Auth reaches PostgreSQL through this proxy, so a test can cut Auth's
+// connections as a crash does, without a crash on the server every test shares.
+const connections = new Set<Socket>();
+const proxy = createServer((socket) => {
+  const { hostname, port } = new URL(instance.env.databaseUrl);
+  pipeline(socket, connect(Number(port || 5432), hostname), socket, () => {});
+  connections.add(socket);
+  socket.on("close", () => connections.delete(socket));
+});
 
 before(async () => {
   instance = await startInstance();
+  await once(proxy.listen(0, "127.0.0.1"), "listening");
+  const databaseUrl = new URL(instance.env.databaseUrl);
+  databaseUrl.hostname = "127.0.0.1";
+  databaseUrl.port = String((proxy.address() as AddressInfo).port);
+  server = spawn(process.execPath, [fileURLToPath(new URL("../src/server.ts", import.meta.url))], {
+    env: {
+      ...process.env,
+      DATABASE_URL: databaseUrl.toString(),
+      BETTER_AUTH_SECRET: instance.env.secret,
+      AUTH_URL: instance.env.authUrl,
+      WEB_URL: instance.env.webUrl,
+      PORT: "0",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const [listening] = await once(createInterface({ input: server.stdout! }), "line");
+  keys = `http://127.0.0.1:${listening.split(" ").at(-1)}/api/auth/jwks`;
 });
 
-after(() => instance.close());
+after(async () => {
+  server.kill();
+  proxy.close();
+  await instance.close();
+});
 
-test("Auth outlives an idle connection PostgreSQL closes", { timeout: 30_000 }, async (t) => {
-  const { env, adminPool } = instance;
-  // Tells the server's connections from the harness's own.
-  const databaseUrl = new URL(env.databaseUrl);
-  databaseUrl.searchParams.set("application_name", "auth-under-test");
-  const server = spawn(
-    process.execPath,
-    [fileURLToPath(new URL("../src/server.ts", import.meta.url))],
-    {
-      env: {
-        ...process.env,
-        DATABASE_URL: databaseUrl.toString(),
-        BETTER_AUTH_SECRET: env.secret,
-        AUTH_URL: env.authUrl,
-        WEB_URL: env.webUrl,
-        PORT: "0",
-      },
-      stdio: ["ignore", "pipe", "pipe"],
-    },
-  );
-  t.after(() => server.kill());
-  const exited = once(server, "exit").then(() => assert.fail("Auth exited"));
-  exited.catch(() => {});
-
-  const [listening] = await Promise.race([
-    once(createInterface({ input: server.stdout }), "line"),
-    exited,
-  ]);
-  const keys = `http://127.0.0.1:${listening.split(" ").at(-1)}/api/auth/jwks`;
+test("Auth outlives an idle database connection", { timeout: 30_000 }, async () => {
   assert.equal((await fetch(keys)).status, 200);
+  const logged = once(createInterface({ input: server.stderr! }), "line");
+  for (const socket of connections) socket.destroy();
+  assert.match((await logged)[0], /lost an idle database connection/);
+  assert.equal((await fetch(keys)).status, 200);
+});
 
-  const logged = once(createInterface({ input: server.stderr }), "line");
-  const { rowCount } = await adminPool.query(
-    `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-     WHERE datname = current_database() AND application_name = 'auth-under-test'`,
-  );
-  assert.ok(rowCount, "Auth had no idle connection to close");
-  const [line] = await Promise.race([logged, exited]);
-  assert.match(line, /terminating connection/);
-
+test("Auth outlives a database connection in use", { timeout: 30_000 }, async () => {
+  assert.equal((await fetch(keys)).status, 200);
+  for (const socket of connections) socket.once("data", () => socket.destroy());
+  assert.equal((await fetch(keys)).status, 500);
   assert.equal((await fetch(keys)).status, 200);
 });
