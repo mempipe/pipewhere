@@ -1,6 +1,7 @@
--- Privileged setup, run as the PostgreSQL superuser before either service
--- migrates. It is safe to run again: it creates what is missing and resets
--- both roles' passwords to the configured values.
+-- Privileged setup, run before either service migrates, as a superuser or as a
+-- role that can create roles and owns the database. It is safe to run again: it
+-- creates what is missing and resets both roles' passwords to the configured
+-- values.
 
 \set ON_ERROR_STOP on
 
@@ -19,5 +20,7 @@ REVOKE ALL ON DATABASE :"DBNAME" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"DBNAME" TO pipewhere_auth, pipewhere_api;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 
+-- Only a superuser may give a schema to a role it is not a member of.
+GRANT pipewhere_auth, pipewhere_api TO CURRENT_USER;
 CREATE SCHEMA IF NOT EXISTS auth AUTHORIZATION pipewhere_auth;
 CREATE SCHEMA IF NOT EXISTS pipewhere AUTHORIZATION pipewhere_api;

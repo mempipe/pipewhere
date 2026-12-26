@@ -85,6 +85,34 @@ A publication created with a key waits as `awaiting_approval`. It goes out only 
 
 Stop the stack with `docker compose down`. Your data stays in Docker volumes; `docker compose down --volumes` deletes it.
 
+## Run it standalone
+
+The standalone setup, in `infra/standalone`, runs Web, Auth, API, and Worker in one container, beside PostgreSQL, Restate, and RustFS in their own. It has one address and needs no `.env`:
+
+```sh
+docker compose -f infra/standalone/compose.yaml up -d --build
+```
+
+Then open <http://localhost:3000>. The stack above uses that port too, so stop one before starting the other.
+
+- **Its address.** Caddy, inside the container, serves Web, Auth, and API at one address, as [One domain behind a reverse proxy](#one-domain-behind-a-reverse-proxy) describes. To host it, point your HTTPS proxy or tunnel at port 3000, and set `WEB_URL` to the public address, such as `https://pipewhere.example.com`. There is no `AUTH_URL` or `API_URL` to set. An agent's MCP server takes this one address for both `PIPEWHERE_AUTH_URL` and `PIPEWHERE_API_URL`. Everyone shares one sign-in limit of 3 attempts in 10 seconds, even behind your proxy ([#67](https://github.com/mempipe/pipewhere/issues/67)).
+- **Settings.** Put `WEB_URL`, and `THREADS_APP_ID` and `THREADS_APP_SECRET` if you [connect Threads](#connect-a-threads-account), in `infra/standalone/.env`, then run the command above again.
+- **Secrets.** Each is generated on the first start and kept in a Docker volume. Back up three volumes together:
+  - `postgres`, the database;
+  - `postgres-secrets`, which holds the password that database was created with. Without it the app cannot sign in to a restored `postgres` volume;
+  - `data`, which holds `CREDENTIALS_KEY`. Without it every channel must be connected again.
+- **Your own PostgreSQL or Restate.** Give each installation, such as staging and production, a PostgreSQL server and a Restate of its own. Sharing either one breaks the installation that started first:
+  - On a shared PostgreSQL server, it can no longer sign in, even with a database of its own. Pipewhere's two roles, `pipewhere_auth` and `pipewhere_api`, belong to the whole server, and every start sets their passwords.
+  - On a shared Restate, its publications go to the other installation's Worker, which does not have them.
+
+  Set these on the `app` service:
+  - **For PostgreSQL,** `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. The database must exist. The user must be allowed to create roles (`CREATEROLE`) and must own the database, or be a superuser. Keep the same user afterwards, because by default only it or a superuser can change the two roles.
+  - **For a PostgreSQL that requires TLS,** also `PGSSLMODE`, as `require`. If its certificate comes from a private authority, mount that authority's certificate and name the file in `NODE_EXTRA_CA_CERTS`.
+  - **For Restate,** `RESTATE_INGRESS_URL`, `RESTATE_ADMIN_URL`, and `WORKER_URL`, which is where Restate reaches port 9080 of the container. Keep that port on a private network, because Worker does not check who calls it. Restate must accept requests without a token, so Restate Cloud does not work yet ([#80](https://github.com/mempipe/pipewhere/issues/80)).
+
+- **When it does not start.** `docker compose -f infra/standalone/compose.yaml logs app` shows why. When a setup step fails, the container stops and Docker starts it again, until the cause is fixed.
+- **Removing it.** `docker compose -f infra/standalone/compose.yaml down` keeps your data. Adding `--volumes` deletes it, and the secrets.
+
 ## Choose your addresses
 
 Web, Auth, and API each need an address that a browser can reach. `WEB_URL`, `AUTH_URL`, and `API_URL` in `.env` name them. Pipewhere works with either of two layouts. Choosing one changes those settings and your proxy, not Pipewhere itself.
